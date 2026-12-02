@@ -1,5 +1,7 @@
 .github/stage3-smoke/README.md
+.github/stage3-smoke/approved.py
 .github/stage3-smoke/assert_clean_cluster.sh
+.github/stage3-smoke/capture_failure.sh
 .github/stage3-smoke/check_failsafe.py
 .github/stage3-smoke/check_image_drift.py
 .github/stage3-smoke/contract.json
@@ -7,8 +9,13 @@
 .github/stage3-smoke/expected-blobs.txt
 .github/stage3-smoke/expected-files.txt
 .github/stage3-smoke/expected-images.txt
+.github/stage3-smoke/image_identity.py
+.github/stage3-smoke/make_bundle.py
+.github/stage3-smoke/observe.sh
+.github/stage3-smoke/pin_images.py
 .github/stage3-smoke/preflight.sh
 .github/stage3-smoke/run_variant.sh
+.github/stage3-smoke/selftest_images.py
 .github/stage3-smoke/selftest_static.sh
 .github/stage3-smoke/verify_integrity.sh
 .github/stage3-smoke/verify_reports.py
@@ -23,6 +30,7 @@ systemtest/src/test/java/io/strimzi/systemtest/performance/TopicOperatorPerforma
 systemtest/src/test/java/io/strimzi/systemtest/performance/TopicOperatorScalabilityPerformance.java
 systemtest/src/test/java/io/strimzi/systemtest/performance/UserOperatorPerformance.java
 systemtest/src/test/java/io/strimzi/systemtest/performance/UserOperatorScalabilityPerformance.java
+systemtest/src/test/java/io/strimzi/systemtest/performance/smoke/FailureEvidenceCapture.java
 systemtest/src/test/java/io/strimzi/systemtest/performance/smoke/PerformanceReportSmokeBase.java
 systemtest/src/test/java/io/strimzi/systemtest/performance/smoke/PerformanceReportSmokeBuilderST.java
 systemtest/src/test/java/io/strimzi/systemtest/performance/smoke/PerformanceReportSmokeLegacyST.java

@@ -7,6 +7,9 @@ package io.strimzi.systemtest.performance.smoke;
 import io.fabric8.kubernetes.api.model.Container;
 import io.fabric8.kubernetes.api.model.EnvVar;
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.Quantity;
+import io.fabric8.kubernetes.api.model.ResourceRequirements;
+import io.fabric8.kubernetes.api.model.ResourceRequirementsBuilder;
 import io.skodjob.kubetest4j.resources.KubeResourceManager;
 import io.strimzi.api.kafka.model.common.template.ContainerEnvVar;
 import io.strimzi.api.kafka.model.common.template.ContainerEnvVarBuilder;
@@ -48,6 +51,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 import java.io.IOException;
@@ -71,7 +75,8 @@ import java.util.TreeMap;
  * <p>
  * Reductions compared with the official tests (all deliberate, none hidden):
  * <ul>
- *     <li>1 broker + 1 controller with ephemeral storage instead of 3 + 3 with persistent storage;</li>
+ *     <li>1 broker + 1 controller with ephemeral storage instead of 3 + 3 with persistent storage; each has an explicit 768Mi memory request and limit
+ *     (the value the official Topic Operator scalability test uses), instead of the 512Mi/256Mi template defaults of the first run;</li>
  *     <li>capacity: two batches of five users or topics instead of "create until failure" (topics use replication factor 1);</li>
  *     <li>scalability: 10 users and 2 topics instead of the full size ladders; the Topic Operator workload is "create and wait for
  *     Ready" because the official helper requires replication factor 3;</li>
@@ -84,6 +89,7 @@ import java.util.TreeMap;
  * </ul>
  */
 @Tag("stage3-smoke")
+@ExtendWith(FailureEvidenceCapture.class)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public abstract class PerformanceReportSmokeBase extends AbstractST {
 
@@ -111,6 +117,9 @@ public abstract class PerformanceReportSmokeBase extends AbstractST {
     protected static final int TO_SCALABILITY_MAX_BATCH_LINGER_MS = 100;
     protected static final int TO_SCALABILITY_MAX_QUEUE_SIZE = Integer.MAX_VALUE;
     protected static final String TO_PROCESS_TYPE = "TOPIC-CONCURRENT";
+
+    // memory of the broker and of the controller: the value the official Topic Operator scalability test applies to its node pools (no CPU requests)
+    protected static final String KAFKA_NODE_MEMORY = "768Mi";
 
     // ---- reduced workload sizes (smoke only) ----
     protected static final int CAPACITY_BATCH_SIZE = 5;
@@ -212,8 +221,16 @@ public abstract class PerformanceReportSmokeBase extends AbstractST {
         suiteTestStorage = new TestStorage(KubeResourceManager.get().getTestContext(), TestConstants.CO_NAMESPACE);
 
         KubeResourceManager.get().createResourceWithWait(
-            KafkaNodePoolTemplates.brokerPool(suiteTestStorage.getNamespaceName(), suiteTestStorage.getBrokerPoolName(), suiteTestStorage.getClusterName(), 1).build(),
-            KafkaNodePoolTemplates.controllerPool(suiteTestStorage.getNamespaceName(), suiteTestStorage.getControllerPoolName(), suiteTestStorage.getClusterName(), 1).build()
+            KafkaNodePoolTemplates.brokerPool(suiteTestStorage.getNamespaceName(), suiteTestStorage.getBrokerPoolName(), suiteTestStorage.getClusterName(), 1)
+                .editSpec()
+                    .withResources(kafkaNodeResources())
+                .endSpec()
+                .build(),
+            KafkaNodePoolTemplates.controllerPool(suiteTestStorage.getNamespaceName(), suiteTestStorage.getControllerPoolName(), suiteTestStorage.getClusterName(), 1)
+                .editSpec()
+                    .withResources(kafkaNodeResources())
+                .endSpec()
+                .build()
         );
 
         KubeResourceManager.get().createResourceWithWait(
@@ -368,6 +385,13 @@ public abstract class PerformanceReportSmokeBase extends AbstractST {
 
         snapshotRuntime("to_scalability", Map.of("topicsRequested", String.valueOf(numberOfTasks), "eventsComputed", String.valueOf((numberOfTasks * 3) + numSpareEvents)));
         reportTopicOperatorScalability(numberOfTasks, (numberOfTasks * 3) + numSpareEvents, reconciliationTimeMs);
+    }
+
+    private static ResourceRequirements kafkaNodeResources() {
+        return new ResourceRequirementsBuilder()
+            .addToRequests("memory", new Quantity(KAFKA_NODE_MEMORY))
+            .addToLimits("memory", new Quantity(KAFKA_NODE_MEMORY))
+            .build();
     }
 
     private static Map<String, String> envOf(String... namesAndValues) {

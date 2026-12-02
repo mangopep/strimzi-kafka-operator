@@ -19,7 +19,7 @@ Timing values are never compared for equality. It does not replace the maintaine
 | `verify_integrity.sh`, `expected-*.txt` | proves the tested tree is upstream main + exactly the nine reviewed PR files (git blob hashes) |
 | `preflight.sh` | runner gates: CPU, available memory, free disk, checked before any Kubernetes install or image pull |
 | `wait_ready.sh` | bounded Kubernetes readiness gate |
-| `check_image_drift.py` | published image digests must equal the recorded ones |
+| `check_image_drift.py` | approved image digests must be retrievable by digest for linux/amd64 |
 | `run_variant.sh` | runs Maven/Failsafe for one variant, writes the success marker only if all five tests ran cleanly. The baseline mode rewrites the checkout, so it REFUSES to run outside the ephemeral GitHub-hosted worktree of `mangopep/strimzi-kafka-operator` on a `stage3-smoke/*` branch |
 | `check_failsafe.py` | exactly five tests, no failure, error or skip |
 | `verify_reports.py`, `contract.json` | report contract checks and candidate-versus-baseline comparison |
@@ -44,3 +44,11 @@ contract value, and writes the table `runtime-vs-report.md`. A reported value is
 Known pre-existing deviations (registered in `contract.json`, verified to hold, and failing if they stop holding):
 - `UO_CAPACITY_THREAD_POOL_MAPPING`: the User Operator capacity report puts the controller thread pool size under the user-operations key.
 - `TO_BATCH_LINGER_ENV_NAME`: the official Topic Operator tests set `MAX_BATCH_LINGER_MS`, which the operator does not read (`STRIMZI_MAX_BATCH_LINGER_MS`).
+
+## Images
+Only the two images in `expected-images.txt` may run, by digest. `check_image_drift.py` proves they are retrievable for linux/amd64, `pin_images.py`
+rewrites the installation file in the CI checkout, and `image_identity.py` verifies what actually ran. The source commit of these images is unknown.
+
+## Failure evidence and what is uploaded
+At failure time and at the end of the job only allowlisted status fields, numbers and log-pattern counts are collected (no raw logs, no describe,
+no messages). Only the directory built by `make_bundle.py` is uploaded; if its credential scan finds anything, nothing is uploaded and the job fails.

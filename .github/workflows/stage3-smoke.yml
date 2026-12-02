@@ -23,7 +23,7 @@ env:
   # upstream main commit the branch is based on, and the reviewed PR commit whose nine files are being tested
   BASE_SHA: 2d05c43a6f9447d8914d8cb5750b590f4a3cd790
   PR_SHA: f9ce9b1d5e9050d1990e1845435305ffcfd45bc4
-  # published images (moving tags, pinned by digest through the drift gate below)
+  # published images: only the approved digests in expected-images.txt run (pin_images.py rewrites the references)
   DOCKER_ORG: strimzi
   DOCKER_TAG: latest
   # same node image selection as the project CI: the oldest supported default, pinned by digest inside the setup script
@@ -42,11 +42,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Checkout (this commit and its parent only)
+      - name: Checkout (with enough history to reach the recorded base)
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 20
           persist-credentials: false
 
       - name: Prepare output directory
@@ -68,7 +68,7 @@ jobs:
         timeout-minutes: 2
         run: bash "$STAGE3_DIR/preflight.sh" | tee "$OUT_DIR/preflight.txt"
 
-      - name: Published image digests must equal the recorded ones
+      - name: Approved image digests must be retrievable for linux/amd64
         id: images
         timeout-minutes: 3
         run: python3 -I "$STAGE3_DIR/check_image_drift.py" --expected "$STAGE3_DIR/expected-images.txt" | tee "$OUT_DIR/images.txt"
@@ -112,7 +112,7 @@ jobs:
       - name: Clean-state gate before the candidate run (no Strimzi resources or pods)
         id: clean_candidate
         timeout-minutes: 5
-        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" candidate "$OUT_DIR/clean-state-before-candidate.txt" | tee "$OUT_DIR/clean-state-candidate.log"
+        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" candidate "$OUT_DIR/clean-state-before-candidate.txt" 2>&1 | tee "$OUT_DIR/clean-state-candidate.log"
 
       - name: Candidate run (upstream main + the nine PR files)
         id: candidate
@@ -126,7 +126,7 @@ jobs:
         id: clean_baseline
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.build.outcome == 'success' }}
         timeout-minutes: 5
-        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" baseline "$OUT_DIR/clean-state-before-baseline.txt" | tee "$OUT_DIR/clean-state-baseline.log"
+        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" baseline "$OUT_DIR/clean-state-before-baseline.txt" 2>&1 | tee "$OUT_DIR/clean-state-baseline.log"
 
       - name: Baseline run (same checkout, the nine PR files reverted to upstream main)
         id: baseline
@@ -165,8 +165,6 @@ jobs:
         id: diagnostics
         if: ${{ failure() || cancelled() }}
         timeout-minutes: 5
-        env:
-          TEST_LOG_DIR: ${{ github.workspace }}/stage3-out/candidate/systemtest-logs
         run: bash "$STAGE3_DIR/diagnostics.sh" "$OUT_DIR/diagnostics"
 
       - name: Write the evidence summary
@@ -196,7 +194,7 @@ jobs:
             echo
             echo "## Revisions"
             echo "- tested commit: \`$(git rev-parse HEAD)\`"
-            echo "- upstream main base (baseline revision): \`$(git rev-parse HEAD~1)\` (expected \`$BASE_SHA\`)"
+            echo "- upstream main base (baseline revision): \`$BASE_SHA\`"
             echo "- reviewed PR commit whose nine files are applied (candidate source): \`$PR_SHA\`"
             echo "- workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo
@@ -207,8 +205,13 @@ jobs:
               echo "- ${pair%%:*}: ${pair#*:}"
             done
             echo
-            echo "## Images (digests checked against the recorded ones)"
+            echo "## Images (approved digests, verified retrievable; source commit unknown)"
             echo '```'; cat "$OUT_DIR/images.txt" 2>/dev/null || echo "(not available)"; echo '```'
+            echo
+            echo "## Images the running containers reported"
+            echo '```'
+            for v in candidate baseline; do echo "$v:"; awk '{print $3, $4, $5}' "$OUT_DIR/$v/image-identities.txt" 2>/dev/null | grep -v ' -$' | sort -u || true; done
+            echo '```'
             echo
             echo "## Image digests actually present on the kind worker node"
             echo '```'
@@ -246,6 +249,12 @@ jobs:
           } > "$OUT_DIR/evidence.md"
           cat "$OUT_DIR/evidence.md" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Build the sanitized upload bundle (allowlist and credential scan, fail closed)
+        id: bundle
+        if: always()
+        timeout-minutes: 3
+        run: python3 -I "$STAGE3_DIR/make_bundle.py" "$OUT_DIR" stage3-upload
+
       - name: Final result gate (fails unless every required step succeeded)
         id: gate
         if: always()
@@ -264,26 +273,25 @@ jobs:
           O_BASELINE: ${{ steps.baseline.outcome }}
           O_VERIFY: ${{ steps.verify.outcome }}
           O_VERIFY_SELFTEST: ${{ steps.verify_selftest.outcome }}
+          O_BUNDLE: ${{ steps.bundle.outcome }}
         run: |
           failed=0
           for pair in "integrity:$O_INTEGRITY" "static self-test:$O_SELFTEST" "preflight:$O_PREFLIGHT" "image digests:$O_IMAGES" "kind:$O_KIND" \
                       "readiness:$O_READY" "task-owned cluster:$O_KIND_OWNED" "clean state before candidate:$O_CLEAN_CANDIDATE" "clean state before baseline:$O_CLEAN_BASELINE" "build:$O_BUILD" "candidate run:$O_CANDIDATE" "baseline run:$O_BASELINE" "report verification:$O_VERIFY" \
-                      "verifier negative controls:$O_VERIFY_SELFTEST"; do
+                      "verifier negative controls:$O_VERIFY_SELFTEST" "sanitized bundle:$O_BUNDLE"; do
             echo "${pair%%:*}: ${pair#*:}"
             [ "${pair#*:}" = "success" ] || failed=1
           done
           [ "$failed" = 0 ] || { echo "RESULT: FAILED (at least one required step did not succeed)"; exit 1; }
           echo "RESULT: every required step succeeded"
 
-      - name: Upload the small evidence bundle (no raw test logs, which can contain Kubernetes Secrets)
+      - name: Upload the sanitized evidence bundle only
         id: upload
-        if: always()
+        if: ${{ always() && steps.bundle.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stage3-smoke-evidence
-          path: |
-            stage3-out/
-            !stage3-out/**/systemtest-logs/**
+          path: stage3-upload/
           retention-days: 3
           if-no-files-found: error
 

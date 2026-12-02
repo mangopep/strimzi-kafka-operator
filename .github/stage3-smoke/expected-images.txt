@@ -1,4 +1,5 @@
-# Digests served by quay.io when this test was prepared (2026-12-02). The tags are moving tags, so the run fails fast if they changed.
-strimzi/operator:latest sha256:b6635917e5a7757aac9d43dee3ef25c3315291bdce7e6620a471718a12c7153c
-strimzi/kafka:latest-kafka-4.4.0 sha256:7f12fcc70bae63e3280b2c2980a0c2f513a0f6cf30065d288c45b106c7923326
-strimzi-test-clients/test-clients:latest-kafka-4.4.0 sha256:4e47c958ff96709b19be99643e1ec8653efb118596f717848b89a59f6d26d36f
+# The ONLY images this smoke test may run (approved 2026-12-02). Columns: repository, manifest-list digest, linux/amd64 manifest digest, amd64 config digest (image ID).
+# Provenance limit: both report Strimzi 1.4.0-SNAPSHOT (Kafka 4.4.0) and were published together from the moving "latest" tags, but they do NOT record
+# the Strimzi source commit they were built from (their revision labels appear to come from the base image). quay.io may delete them at any time.
+quay.io/strimzi/operator sha256:cea837f0f0903fe25868c1ff1dc03a499da583ea249d0a5096dff6b3cf5ba774 sha256:5f7c94ba7688201ac2c0bfe634ea21ed1debf4983d26ed87199c825549763e40 sha256:f6fe2662a684ad28403a9725cc8d54f77331a2d15c60cf92f2824317f96c1d71
+quay.io/strimzi/kafka sha256:65e1ae8a787caf070b97324155f28da623554dead2c3828497be11451f99fc2e sha256:7882152f0e0e1b1fa2fc1c0a76d7b080a4308b2662718556cf9d531e230ea917 sha256:b12126c5b766be19f7fc7aafc77818ef5c23e114bb80caf95e6a3d8f641885f7
