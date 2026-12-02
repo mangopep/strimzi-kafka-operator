@@ -1,0 +1,4 @@
+# Digests served by quay.io when this test was prepared (2026-12-02). The tags are moving tags, so the run fails fast if they changed.
+strimzi/operator:latest sha256:b6635917e5a7757aac9d43dee3ef25c3315291bdce7e6620a471718a12c7153c
+strimzi/kafka:latest-kafka-4.4.0 sha256:7f12fcc70bae63e3280b2c2980a0c2f513a0f6cf30065d288c45b106c7923326
+strimzi-test-clients/test-clients:latest-kafka-4.4.0 sha256:4e47c958ff96709b19be99643e1ec8653efb118596f717848b89a59f6d26d36f

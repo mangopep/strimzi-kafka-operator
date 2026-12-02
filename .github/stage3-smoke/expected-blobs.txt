@@ -1,0 +1,9 @@
+66134477ba47beb672f3281730f07643a4959a48  systemtest/src/main/java/io/strimzi/systemtest/performance/report/BasePerformanceDataBuilder.java
+6a0c457819bb69a59d2ffdf7ede9987749347854  systemtest/src/main/java/io/strimzi/systemtest/performance/report/TopicOperatorDataBuilder.java
+cfb215d201a977ee487ef4f4fc31b40779585271  systemtest/src/main/java/io/strimzi/systemtest/performance/report/TopicOperatorPerformanceReporter.java
+78bc586bbdc6b20e9419bf5cb8639bd7c3d06781  systemtest/src/main/java/io/strimzi/systemtest/performance/report/UserOperatorDataBuilder.java
+888f69424e17fe300e1e5f7a7b5f904b769f0cae  systemtest/src/main/java/io/strimzi/systemtest/performance/report/UserOperatorPerformanceReporter.java
+65e0adad2dda2a2681e77eb405355491e2d20911  systemtest/src/test/java/io/strimzi/systemtest/performance/TopicOperatorPerformance.java
+817d26105e869ea770454af117f8c4eaf396dd1b  systemtest/src/test/java/io/strimzi/systemtest/performance/TopicOperatorScalabilityPerformance.java
+73b558d096b89a7e3efc589ab00ac7c858107e35  systemtest/src/test/java/io/strimzi/systemtest/performance/UserOperatorPerformance.java
+f36fa9ba54ee539de8dfc211694af2fcdca28162  systemtest/src/test/java/io/strimzi/systemtest/performance/UserOperatorScalabilityPerformance.java

@@ -1,0 +1,438 @@
+{
+  "_note": "Written from the legacy call sites on upstream main and the unchanged resolveComponentUseCasePathDir() of both reporters. Key text is resolved from PerformanceConstants.java of the BASELINE revision at run time. Keys listed are the text lines of the report in insertion order; METRICS_HISTORY is a map and is never written as a text line. 'runtime' sections compare three things separately: A = what the running Entity Operator Pod actually has (runtime snapshot), B = what was passed to the reporter (report), C = the expected backward-compatible value (in_values/label). Every mismatch must be explained by an entry of known_deviations or it fails.",
+  "paths": {
+    "uo_capacity": {
+      "directory": "user-operator/capacityUseCase/users--tp-50-cache-15000-bq-1024-bb-100-bt-100-utp-50",
+      "keys": [
+        "USER_OPERATOR_IN_OPERATION_TIMEOUT_MS",
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+        "USER_OPERATOR_IN_CONTROLLER_THREAD_POOL_SIZE",
+        "USER_OPERATOR_IN_CACHE_REFRESH_INTERVAL_MS",
+        "USER_OPERATOR_IN_BATCH_QUEUE_SIZE",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+        "USER_OPERATOR_IN_USER_OPERATIONS_THREAD_POOL_SIZE",
+        "USER_OPERATOR_OUT_SUCCESSFUL_KAFKA_USERS_CREATED"
+      ],
+      "in_values": {
+        "USER_OPERATOR_IN_OPERATION_TIMEOUT_MS": "300000",
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE": "10000",
+        "USER_OPERATOR_IN_CONTROLLER_THREAD_POOL_SIZE": "50",
+        "USER_OPERATOR_IN_CACHE_REFRESH_INTERVAL_MS": "15000",
+        "USER_OPERATOR_IN_BATCH_QUEUE_SIZE": "1024",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS": "100",
+        "USER_OPERATOR_IN_USER_OPERATIONS_THREAD_POOL_SIZE": "50"
+      },
+      "out": {
+        "USER_OPERATOR_OUT_SUCCESSFUL_KAFKA_USERS_CREATED": "equals:10"
+      },
+      "metrics_history": true,
+      "runtime": {
+        "snapshot": "uo_capacity",
+        "operator": "uo",
+        "applied_env_expected": {
+          "STRIMZI_WORK_QUEUE_SIZE": "10000",
+          "STRIMZI_CONTROLLER_THREAD_POOL_SIZE": "50",
+          "STRIMZI_CACHE_REFRESH_INTERVAL_MS": "15000",
+          "STRIMZI_BATCH_QUEUE_SIZE": "1024",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS": "100",
+          "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE": "4"
+        },
+        "absent_env": [
+          "STRIMZI_OPERATION_TIMEOUT_MS"
+        ],
+        "forbidden_env_on_other_operator": [
+          "STRIMZI_USE_FINALIZERS",
+          "STRIMZI_ENABLE_ADDITIONAL_METRICS",
+          "STRIMZI_MAX_QUEUE_SIZE",
+          "STRIMZI_MAX_BATCH_SIZE",
+          "STRIMZI_MAX_BATCH_LINGER_MS",
+          "MAX_BATCH_LINGER_MS"
+        ],
+        "relations": [
+          {
+            "report_key": "USER_OPERATOR_IN_OPERATION_TIMEOUT_MS",
+            "relation": "label_default",
+            "env": "STRIMZI_OPERATION_TIMEOUT_MS"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_WORK_QUEUE_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_CONTROLLER_THREAD_POOL_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_CONTROLLER_THREAD_POOL_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_CACHE_REFRESH_INTERVAL_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_CACHE_REFRESH_INTERVAL_MS"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_QUEUE_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_USER_OPERATIONS_THREAD_POOL_SIZE",
+            "relation": "deviation",
+            "deviation": "UO_CAPACITY_THREAD_POOL_MAPPING",
+            "reports_value_of_env": "STRIMZI_CONTROLLER_THREAD_POOL_SIZE",
+            "but_applied_env": "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_OUT_SUCCESSFUL_KAFKA_USERS_CREATED",
+            "relation": "equals_workload",
+            "workload": "liveResourcesBeforeCleanup"
+          },
+          {
+            "report_key": "USER_OPERATOR_OUT_SUCCESSFUL_KAFKA_USERS_CREATED",
+            "relation": "equals_workload",
+            "workload": "expectedCreations"
+          }
+        ]
+      }
+    },
+    "uo_scalability": {
+      "directory": "user-operator/scalabilityUseCase/users-10-tp--cache--bq--bb-100-bt-100-utp-",
+      "keys": [
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+        "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+        "OPERATOR_OUT_RECONCILIATION_INTERVAL"
+      ],
+      "in_values": {
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE": "1024",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+        "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS": "10",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS": "100"
+      },
+      "out": {
+        "OPERATOR_OUT_RECONCILIATION_INTERVAL": "positive-int"
+      },
+      "metrics_history": false,
+      "runtime": {
+        "snapshot": "uo_scalability",
+        "operator": "uo",
+        "applied_env_expected": {
+          "STRIMZI_WORK_QUEUE_SIZE": "1024",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS": "100"
+        },
+        "absent_env": [
+          "STRIMZI_CONTROLLER_THREAD_POOL_SIZE",
+          "STRIMZI_CACHE_REFRESH_INTERVAL_MS",
+          "STRIMZI_BATCH_QUEUE_SIZE",
+          "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE",
+          "STRIMZI_OPERATION_TIMEOUT_MS"
+        ],
+        "forbidden_env_on_other_operator": [
+          "STRIMZI_USE_FINALIZERS",
+          "STRIMZI_ENABLE_ADDITIONAL_METRICS",
+          "STRIMZI_MAX_QUEUE_SIZE",
+          "STRIMZI_MAX_BATCH_SIZE",
+          "STRIMZI_MAX_BATCH_LINGER_MS",
+          "MAX_BATCH_LINGER_MS"
+        ],
+        "relations": [
+          {
+            "report_key": "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_WORK_QUEUE_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS",
+            "relation": "equals_workload",
+            "workload": "requestedUsers"
+          }
+        ]
+      }
+    },
+    "uo_latency": {
+      "directory": "user-operator/latencyUseCase/users-10-tp--cache--bq--bb-100-bt-100-utp-",
+      "keys": [
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+        "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+        "OPERATOR_OUT_MIN_LATENCY",
+        "OPERATOR_OUT_MAX_LATENCY",
+        "OPERATOR_OUT_AVERAGE_LATENCY",
+        "OPERATOR_OUT_P50_LATENCY",
+        "OPERATOR_OUT_P95_LATENCY",
+        "OPERATOR_OUT_P99_LATENCY"
+      ],
+      "in_values": {
+        "USER_OPERATOR_IN_WORK_QUEUE_SIZE": "4096",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+        "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS": "10",
+        "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS": "100"
+      },
+      "out": {
+        "OPERATOR_OUT_MIN_LATENCY": "non-negative-int",
+        "OPERATOR_OUT_MAX_LATENCY": "non-negative-int",
+        "OPERATOR_OUT_AVERAGE_LATENCY": "non-negative-number",
+        "OPERATOR_OUT_P50_LATENCY": "non-negative-int",
+        "OPERATOR_OUT_P95_LATENCY": "non-negative-int",
+        "OPERATOR_OUT_P99_LATENCY": "non-negative-int"
+      },
+      "latency_order": [
+        "OPERATOR_OUT_MIN_LATENCY",
+        "OPERATOR_OUT_P50_LATENCY",
+        "OPERATOR_OUT_P95_LATENCY",
+        "OPERATOR_OUT_P99_LATENCY",
+        "OPERATOR_OUT_MAX_LATENCY",
+        "OPERATOR_OUT_AVERAGE_LATENCY"
+      ],
+      "metrics_history": true,
+      "runtime": {
+        "snapshot": "uo_latency",
+        "operator": "uo",
+        "applied_env_expected": {
+          "STRIMZI_WORK_QUEUE_SIZE": "4096",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE": "100",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS": "100"
+        },
+        "absent_env": [
+          "STRIMZI_CONTROLLER_THREAD_POOL_SIZE",
+          "STRIMZI_CACHE_REFRESH_INTERVAL_MS",
+          "STRIMZI_BATCH_QUEUE_SIZE",
+          "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE",
+          "STRIMZI_OPERATION_TIMEOUT_MS"
+        ],
+        "forbidden_env_on_other_operator": [
+          "STRIMZI_USE_FINALIZERS",
+          "STRIMZI_ENABLE_ADDITIONAL_METRICS",
+          "STRIMZI_MAX_QUEUE_SIZE",
+          "STRIMZI_MAX_BATCH_SIZE",
+          "STRIMZI_MAX_BATCH_LINGER_MS",
+          "MAX_BATCH_LINGER_MS"
+        ],
+        "relations": [
+          {
+            "report_key": "USER_OPERATOR_IN_WORK_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_WORK_QUEUE_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_BATCH_MAXIMUM_BLOCK_TIME_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS"
+          },
+          {
+            "report_key": "USER_OPERATOR_IN_NUMBER_OF_KAFKA_USERS",
+            "relation": "equals_workload",
+            "workload": "existingUsers"
+          }
+        ]
+      }
+    },
+    "to_capacity": {
+      "directory": "topic-operator/capacityUseCase/max-batch-size-100-max-linger-time-100-with-clients-false",
+      "keys": [
+        "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+        "TOPIC_OPERATOR_OUT_SUCCESSFUL_KAFKA_TOPICS_CREATED"
+      ],
+      "in_values": {
+        "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE": "2147483647",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE": "100",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS": "100"
+      },
+      "out": {
+        "TOPIC_OPERATOR_OUT_SUCCESSFUL_KAFKA_TOPICS_CREATED": "equals:10"
+      },
+      "metrics_history": true,
+      "runtime": {
+        "snapshot": "to_capacity",
+        "operator": "to",
+        "applied_env_expected": {
+          "STRIMZI_USE_FINALIZERS": "false",
+          "STRIMZI_ENABLE_ADDITIONAL_METRICS": "true",
+          "STRIMZI_MAX_QUEUE_SIZE": "2147483647",
+          "STRIMZI_MAX_BATCH_SIZE": "100",
+          "MAX_BATCH_LINGER_MS": "100",
+          "STRIMZI_MAX_BATCH_LINGER_MS": "100"
+        },
+        "absent_env": [],
+        "forbidden_env_on_other_operator": [
+          "STRIMZI_WORK_QUEUE_SIZE",
+          "STRIMZI_CONTROLLER_THREAD_POOL_SIZE",
+          "STRIMZI_CACHE_REFRESH_INTERVAL_MS",
+          "STRIMZI_BATCH_QUEUE_SIZE",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS",
+          "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE"
+        ],
+        "relations": [
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_QUEUE_SIZE"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_BATCH_SIZE"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_BATCH_LINGER_MS"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+            "relation": "documented_ignored_env",
+            "deviation": "TO_BATCH_LINGER_ENV_NAME",
+            "env": "MAX_BATCH_LINGER_MS"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_OUT_SUCCESSFUL_KAFKA_TOPICS_CREATED",
+            "relation": "equals_workload",
+            "workload": "liveResourcesBeforeCleanup"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_OUT_SUCCESSFUL_KAFKA_TOPICS_CREATED",
+            "relation": "equals_workload",
+            "workload": "expectedCreations"
+          }
+        ]
+      }
+    },
+    "to_scalability": {
+      "directory": "topic-operator/scalabilityUseCase/max-batch-size-100-max-linger-time-100-with-clients-false-number-of-topics-2",
+      "keys": [
+        "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE",
+        "TOPIC_OPERATOR_IN_NUMBER_OF_TOPICS",
+        "TOPIC_OPERATOR_IN_NUMBER_OF_EVENTS",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+        "TOPIC_OPERATOR_IN_PROCESS_TYPE",
+        "OPERATOR_OUT_RECONCILIATION_INTERVAL"
+      ],
+      "in_values": {
+        "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE": "2147483647",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE": "100",
+        "TOPIC_OPERATOR_IN_NUMBER_OF_TOPICS": "2",
+        "TOPIC_OPERATOR_IN_NUMBER_OF_EVENTS": "8",
+        "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS": "100",
+        "TOPIC_OPERATOR_IN_PROCESS_TYPE": "TOPIC-CONCURRENT"
+      },
+      "out": {
+        "OPERATOR_OUT_RECONCILIATION_INTERVAL": "positive-int"
+      },
+      "metrics_history": false,
+      "runtime": {
+        "snapshot": "to_scalability",
+        "operator": "to",
+        "applied_env_expected": {
+          "STRIMZI_MAX_QUEUE_SIZE": "2147483647",
+          "STRIMZI_MAX_BATCH_SIZE": "100",
+          "MAX_BATCH_LINGER_MS": "100",
+          "STRIMZI_MAX_BATCH_LINGER_MS": "100"
+        },
+        "absent_env": [
+          "STRIMZI_USE_FINALIZERS",
+          "STRIMZI_ENABLE_ADDITIONAL_METRICS"
+        ],
+        "forbidden_env_on_other_operator": [
+          "STRIMZI_WORK_QUEUE_SIZE",
+          "STRIMZI_CONTROLLER_THREAD_POOL_SIZE",
+          "STRIMZI_CACHE_REFRESH_INTERVAL_MS",
+          "STRIMZI_BATCH_QUEUE_SIZE",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_SIZE",
+          "STRIMZI_BATCH_MAXIMUM_BLOCK_TIME_MS",
+          "STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE"
+        ],
+        "relations": [
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_QUEUE_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_QUEUE_SIZE"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_SIZE",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_BATCH_SIZE"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+            "relation": "equals_env",
+            "env": "STRIMZI_MAX_BATCH_LINGER_MS"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_MAX_BATCH_LINGER_MS",
+            "relation": "documented_ignored_env",
+            "deviation": "TO_BATCH_LINGER_ENV_NAME",
+            "env": "MAX_BATCH_LINGER_MS"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_NUMBER_OF_TOPICS",
+            "relation": "equals_workload",
+            "workload": "topicsRequested"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_NUMBER_OF_EVENTS",
+            "relation": "equals_workload",
+            "workload": "eventsComputed"
+          },
+          {
+            "report_key": "TOPIC_OPERATOR_IN_PROCESS_TYPE",
+            "relation": "label",
+            "value": "TOPIC-CONCURRENT"
+          }
+        ]
+      }
+    }
+  },
+  "phase_order": [
+    "uo_capacity",
+    "uo_scalability",
+    "uo_latency",
+    "to_capacity",
+    "to_scalability"
+  ],
+  "known_deviations": [
+    {
+      "id": "UO_CAPACITY_THREAD_POOL_MAPPING",
+      "kind": "pre-existing upstream behaviour, preserved by PR #13395",
+      "description": "UserOperatorPerformance reports the CONTROLLER thread pool size under 'IN: USER_OPERATIONS_THREAD_POOL_SIZE', although the test applies a separate STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE. The verifier requires reported == applied STRIMZI_CONTROLLER_THREAD_POOL_SIZE AND != applied STRIMZI_USER_OPERATIONS_THREAD_POOL_SIZE; if either stops being true the deviation is no longer explained and the check FAILS."
+    },
+    {
+      "id": "TO_BATCH_LINGER_ENV_NAME",
+      "kind": "pre-existing upstream test defect, not changed by PR #13395",
+      "description": "The official Topic Operator tests set the environment variable MAX_BATCH_LINGER_MS, but the Topic Operator reads STRIMZI_MAX_BATCH_LINGER_MS (default 100). The smoke test sets both; the verifier requires the bare variable to be applied AND to be absent from the operator's ConfigParameter names in the BASELINE source, and requires the reported value to equal the real STRIMZI_ variable."
+    }
+  ]
+}

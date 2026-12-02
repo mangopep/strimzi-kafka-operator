@@ -1,0 +1,300 @@
+# TEMPORARY smoke verification for strimzi/strimzi-kafka-operator PR #13395. It exists ONLY on a branch of the fork
+# mangopep/strimzi-kafka-operator and must never be part of the upstream PR.
+#
+# It runs on a standard free GitHub-hosted runner, creates a real kind cluster, installs the real Strimzi Cluster Operator and a real
+# one-broker Kafka cluster with the real User and Topic Operators, runs a heavily REDUCED workload and writes the five performance
+# reports twice: once with the legacy attribute maps of upstream main (baseline) and once with the new builders (candidate).
+# It is NOT the official performance test suite and does not replace the maintainers' performance pipeline.
+name: Stage 3 smoke (temporary, fork only)
+
+on:
+  push:
+    branches:
+      - 'stage3-smoke/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage3-smoke
+  cancel-in-progress: false
+
+env:
+  # upstream main commit the branch is based on, and the reviewed PR commit whose nine files are being tested
+  BASE_SHA: 2d05c43a6f9447d8914d8cb5750b590f4a3cd790
+  PR_SHA: f9ce9b1d5e9050d1990e1845435305ffcfd45bc4
+  # published images (moving tags, pinned by digest through the drift gate below)
+  DOCKER_ORG: strimzi
+  DOCKER_TAG: latest
+  # same node image selection as the project CI: the oldest supported default, pinned by digest inside the setup script
+  KIND_NODE_IMAGE: oldest
+  # the pinned setup-kind action always creates this exact cluster; it is the ONLY cluster this job may delete
+  TASK_KIND_CLUSTER: kind-cluster
+  STAGE3_DIR: .github/stage3-smoke
+  OUT_DIR: stage3-out
+
+jobs:
+  smoke:
+    name: kind + Strimzi + Kafka report smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout (this commit and its parent only)
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Prepare output directory
+        id: outdir
+        run: mkdir -p "$OUT_DIR"
+
+      - name: Verify what is being tested (base revision, changed files, blob hashes of the nine PR files)
+        id: integrity
+        timeout-minutes: 2
+        run: bash "$STAGE3_DIR/verify_integrity.sh" "$BASE_SHA" "$STAGE3_DIR/expected-files.txt" "$STAGE3_DIR/expected-blobs.txt" | tee "$OUT_DIR/integrity.txt"
+
+      - name: Static negative controls (the harness must detect deliberate failures)
+        id: selftest_static
+        timeout-minutes: 5
+        run: bash "$STAGE3_DIR/selftest_static.sh" | tee "$OUT_DIR/selftest-static.txt"
+
+      - name: Runner resource gates (before any Kubernetes install or image pull)
+        id: preflight
+        timeout-minutes: 2
+        run: bash "$STAGE3_DIR/preflight.sh" | tee "$OUT_DIR/preflight.txt"
+
+      - name: Published image digests must equal the recorded ones
+        id: images
+        timeout-minutes: 3
+        run: python3 -I "$STAGE3_DIR/check_image_drift.py" --expected "$STAGE3_DIR/expected-images.txt" | tee "$OUT_DIR/images.txt"
+
+      - name: Set up Java and Maven (same pinned action as the project CI)
+        id: java
+        timeout-minutes: 5
+        uses: strimzi/github-actions/.github/actions/dependencies/setup-java@bb4758d4afacd9c0ff8f426395bbbece41fd142a # v4.0
+        with:
+          javaVersion: "21"
+
+      - name: Set up kind (same pinned action as the project CI; one control plane and one worker)
+        id: kind
+        timeout-minutes: 20
+        uses: strimzi/github-actions/.github/actions/dependencies/setup-kind@bb4758d4afacd9c0ff8f426395bbbece41fd142a # v4.0
+        with:
+          architecture: amd64
+          controlNodes: 1
+          workerNodes: 1
+          kindVersion: "0.33.0"
+          cloudProviderVersion: "0.12.0"
+
+      - name: Kubernetes readiness gate (bounded)
+        id: ready
+        timeout-minutes: 5
+        run: bash "$STAGE3_DIR/wait_ready.sh" | tee "$OUT_DIR/kubernetes-readiness.txt"
+
+      - name: Assert that the only kind cluster is the task-owned one
+        id: kind_owned
+        timeout-minutes: 2
+        run: |
+          clusters="$(kind get clusters)"
+          echo "kind clusters: $clusters"
+          [ "$clusters" = "$TASK_KIND_CLUSTER" ] || { echo "expected exactly one cluster named $TASK_KIND_CLUSTER"; exit 1; }
+
+      - name: Build the module and its dependencies (no tests)
+        id: build
+        timeout-minutes: 25
+        run: mvn -B -V -pl systemtest -am -DskipTests -Dmaven.javadoc.skip=true install
+
+      - name: Clean-state gate before the candidate run (no Strimzi resources or pods)
+        id: clean_candidate
+        timeout-minutes: 5
+        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" candidate "$OUT_DIR/clean-state-before-candidate.txt" | tee "$OUT_DIR/clean-state-candidate.log"
+
+      - name: Candidate run (upstream main + the nine PR files)
+        id: candidate
+        timeout-minutes: 30
+        env:
+          # the published images are used, exactly like the project CI does when it tests published images
+          DOCKER_REGISTRY: quay.io
+        run: bash "$STAGE3_DIR/run_variant.sh" candidate "$OUT_DIR/candidate"
+
+      - name: Clean-state gate before the baseline run (same clean state as the candidate had)
+        id: clean_baseline
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.build.outcome == 'success' }}
+        timeout-minutes: 5
+        run: bash "$STAGE3_DIR/assert_clean_cluster.sh" baseline "$OUT_DIR/clean-state-before-baseline.txt" | tee "$OUT_DIR/clean-state-baseline.log"
+
+      - name: Baseline run (same checkout, the nine PR files reverted to upstream main)
+        id: baseline
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.build.outcome == 'success' && steps.clean_baseline.outcome == 'success' }}
+        timeout-minutes: 30
+        env:
+          DOCKER_REGISTRY: quay.io
+        run: bash "$STAGE3_DIR/run_variant.sh" baseline "$OUT_DIR/baseline"
+
+      - name: Verify the reports against the original contract and compare candidate with baseline
+        id: verify
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' && steps.baseline.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          mkdir -p "$OUT_DIR/baseline-sources"
+          git show "$BASE_SHA:systemtest/src/main/java/io/strimzi/systemtest/performance/PerformanceConstants.java" > "$OUT_DIR/baseline-sources/PerformanceConstants.java"
+          git show "$BASE_SHA:user-operator/src/main/java/io/strimzi/operator/user/UserOperatorConfig.java" > "$OUT_DIR/baseline-sources/UserOperatorConfig.java"
+          git show "$BASE_SHA:topic-operator/src/main/java/io/strimzi/operator/topic/TopicOperatorConfig.java" > "$OUT_DIR/baseline-sources/TopicOperatorConfig.java"
+          python3 -I "$STAGE3_DIR/verify_reports.py" \
+            --contract "$STAGE3_DIR/contract.json" --constants "$OUT_DIR/baseline-sources/PerformanceConstants.java" \
+            --operator-config "$OUT_DIR/baseline-sources/UserOperatorConfig.java" "$OUT_DIR/baseline-sources/TopicOperatorConfig.java" \
+            --candidate "$OUT_DIR/candidate/performance" --baseline "$OUT_DIR/baseline/performance" \
+            --table-out "$OUT_DIR/runtime-vs-report.md" | tee "$OUT_DIR/verify-reports.txt"
+
+      - name: Negative controls for the verifier, applied to the real reports
+        id: verify_selftest
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          python3 -I "$STAGE3_DIR/verify_reports.py" \
+            --contract "$STAGE3_DIR/contract.json" --constants "$OUT_DIR/baseline-sources/PerformanceConstants.java" \
+            --operator-config "$OUT_DIR/baseline-sources/UserOperatorConfig.java" "$OUT_DIR/baseline-sources/TopicOperatorConfig.java" \
+            --candidate "$OUT_DIR/candidate/performance" --baseline "$OUT_DIR/baseline/performance" --self-test | tee "$OUT_DIR/verify-reports-selftest.txt"
+
+      - name: Collect failure diagnostics (no secrets)
+        id: diagnostics
+        if: ${{ failure() || cancelled() }}
+        timeout-minutes: 5
+        env:
+          TEST_LOG_DIR: ${{ github.workspace }}/stage3-out/candidate/systemtest-logs
+        run: bash "$STAGE3_DIR/diagnostics.sh" "$OUT_DIR/diagnostics"
+
+      - name: Write the evidence summary
+        id: evidence
+        if: always()
+        timeout-minutes: 3
+        env:
+          O_INTEGRITY: ${{ steps.integrity.outcome }}
+          O_SELFTEST: ${{ steps.selftest_static.outcome }}
+          O_PREFLIGHT: ${{ steps.preflight.outcome }}
+          O_IMAGES: ${{ steps.images.outcome }}
+          O_KIND: ${{ steps.kind.outcome }}
+          O_READY: ${{ steps.ready.outcome }}
+          O_KIND_OWNED: ${{ steps.kind_owned.outcome }}
+          O_CLEAN_CANDIDATE: ${{ steps.clean_candidate.outcome }}
+          O_CLEAN_BASELINE: ${{ steps.clean_baseline.outcome }}
+          O_BUILD: ${{ steps.build.outcome }}
+          O_CANDIDATE: ${{ steps.candidate.outcome }}
+          O_BASELINE: ${{ steps.baseline.outcome }}
+          O_VERIFY: ${{ steps.verify.outcome }}
+          O_VERIFY_SELFTEST: ${{ steps.verify_selftest.outcome }}
+        run: |
+          {
+            echo "# Stage 3 smoke evidence"
+            echo
+            echo "This is a REDUCED real-Kubernetes smoke test of the report-writing chain. It is NOT the official performance test suite."
+            echo
+            echo "## Revisions"
+            echo "- tested commit: \`$(git rev-parse HEAD)\`"
+            echo "- upstream main base (baseline revision): \`$(git rev-parse HEAD~1)\` (expected \`$BASE_SHA\`)"
+            echo "- reviewed PR commit whose nine files are applied (candidate source): \`$PR_SHA\`"
+            echo "- workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "## Step outcomes"
+            for pair in "integrity:$O_INTEGRITY" "static self-test:$O_SELFTEST" "preflight:$O_PREFLIGHT" "image digests:$O_IMAGES" "kind:$O_KIND" \
+                        "readiness:$O_READY" "task-owned cluster:$O_KIND_OWNED" "clean state before candidate:$O_CLEAN_CANDIDATE" "clean state before baseline:$O_CLEAN_BASELINE" "build:$O_BUILD" "candidate run:$O_CANDIDATE" "baseline run:$O_BASELINE" "report verification:$O_VERIFY" \
+                        "verifier negative controls:$O_VERIFY_SELFTEST"; do
+              echo "- ${pair%%:*}: ${pair#*:}"
+            done
+            echo
+            echo "## Images (digests checked against the recorded ones)"
+            echo '```'; cat "$OUT_DIR/images.txt" 2>/dev/null || echo "(not available)"; echo '```'
+            echo
+            echo "## Image digests actually present on the kind worker node"
+            echo '```'
+            worker="$(docker ps --format '{{.Names}}' | grep -- '-worker$' | head -1 || true)"
+            if [ -n "$worker" ]; then docker exec "$worker" crictl images --digests 2>/dev/null | grep -E 'strimzi|kindest' || echo "(no matching images)"; else echo "(no worker container found)"; fi
+            echo '```'
+            echo
+            echo "## Runner and tools"
+            echo '```'
+            cat "$OUT_DIR/preflight.txt" 2>/dev/null | head -12 || true
+            kind version 2>&1 || true; kubectl version --client 2>&1 | head -2 || true
+            java -version 2>&1 | head -1 || true; mvn -v 2>&1 | head -1 || true; docker --version 2>&1 || true
+            echo '```'
+            echo
+            echo "## Disk and memory at the END of the run (compare with the preflight numbers above to see the real growth)"
+            echo '```'
+            df -h / | tail -2; free -m | head -2; docker system df 2>&1 | head -5 || true
+            echo '```'
+            echo
+            echo "## Test results"
+            for v in candidate baseline; do
+              if [ -d "$OUT_DIR/$v/failsafe-reports" ]; then
+                echo "- $v: $(grep -ho 'tests="[0-9]*" failures="[0-9]*" errors="[0-9]*" skipped="[0-9]*"' "$OUT_DIR/$v"/failsafe-reports/TEST-*.xml 2>/dev/null | head -1)"
+              else
+                echo "- $v: no Failsafe report"
+              fi
+            done
+            echo
+            echo "## Runtime configuration (A) versus reported values (B) versus expected contract (C)"
+            if [ -f "$OUT_DIR/runtime-vs-report.md" ]; then sed 1,2d "$OUT_DIR/runtime-vs-report.md"; else echo "(not produced: the verification step did not run)"; fi
+            echo
+            echo "## Limitations"
+            echo "- reduced workload on 1 broker + 1 controller; the official call sites and the official performance tests were NOT executed"
+            echo "- timing values are not comparable with the project's reference hardware and are never compared for equality"
+          } > "$OUT_DIR/evidence.md"
+          cat "$OUT_DIR/evidence.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Final result gate (fails unless every required step succeeded)
+        id: gate
+        if: always()
+        env:
+          O_INTEGRITY: ${{ steps.integrity.outcome }}
+          O_SELFTEST: ${{ steps.selftest_static.outcome }}
+          O_PREFLIGHT: ${{ steps.preflight.outcome }}
+          O_IMAGES: ${{ steps.images.outcome }}
+          O_KIND: ${{ steps.kind.outcome }}
+          O_READY: ${{ steps.ready.outcome }}
+          O_KIND_OWNED: ${{ steps.kind_owned.outcome }}
+          O_CLEAN_CANDIDATE: ${{ steps.clean_candidate.outcome }}
+          O_CLEAN_BASELINE: ${{ steps.clean_baseline.outcome }}
+          O_BUILD: ${{ steps.build.outcome }}
+          O_CANDIDATE: ${{ steps.candidate.outcome }}
+          O_BASELINE: ${{ steps.baseline.outcome }}
+          O_VERIFY: ${{ steps.verify.outcome }}
+          O_VERIFY_SELFTEST: ${{ steps.verify_selftest.outcome }}
+        run: |
+          failed=0
+          for pair in "integrity:$O_INTEGRITY" "static self-test:$O_SELFTEST" "preflight:$O_PREFLIGHT" "image digests:$O_IMAGES" "kind:$O_KIND" \
+                      "readiness:$O_READY" "task-owned cluster:$O_KIND_OWNED" "clean state before candidate:$O_CLEAN_CANDIDATE" "clean state before baseline:$O_CLEAN_BASELINE" "build:$O_BUILD" "candidate run:$O_CANDIDATE" "baseline run:$O_BASELINE" "report verification:$O_VERIFY" \
+                      "verifier negative controls:$O_VERIFY_SELFTEST"; do
+            echo "${pair%%:*}: ${pair#*:}"
+            [ "${pair#*:}" = "success" ] || failed=1
+          done
+          [ "$failed" = 0 ] || { echo "RESULT: FAILED (at least one required step did not succeed)"; exit 1; }
+          echo "RESULT: every required step succeeded"
+
+      - name: Upload the small evidence bundle (no raw test logs, which can contain Kubernetes Secrets)
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stage3-smoke-evidence
+          path: |
+            stage3-out/
+            !stage3-out/**/systemtest-logs/**
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Remove the task-owned kind cluster (exactly one name, nothing else)
+        id: cleanup
+        if: always()
+        # cleanup only: the ephemeral runner is destroyed anyway, and the result gate above has already decided the outcome
+        continue-on-error: true
+        run: |
+          if kind get clusters | grep -qx "$TASK_KIND_CLUSTER"; then
+            kind delete cluster --name "$TASK_KIND_CLUSTER"
+          else
+            echo "cluster $TASK_KIND_CLUSTER is not present, nothing to delete"
+          fi
